@@ -74,7 +74,6 @@ class TrunkrsShipmentSaveAfter implements ObserverInterface
 
         /** @var Order $order $shippingName ... */
         $shippingName = $order->getShippingMethod();
-        $shippingTitle = $order->getShippingDescription();
         $shippingData = $order->getShippingAddress();
         $orderReference = $order->getIncrementId();
 
@@ -85,10 +84,6 @@ class TrunkrsShipmentSaveAfter implements ObserverInterface
                 $this->registry->register('hasShipped', true);
 
                 try {
-                    // post shipment to Shipping portal
-                    $urlHost = $this->helper->getCreateShipmentEndpoint();
-                    $client = new \GuzzleHttp\Client();
-
                     $shipmentBody = [
                         'reference' =>  $orderReference,
                         'recipient' => [
@@ -104,36 +99,36 @@ class TrunkrsShipmentSaveAfter implements ObserverInterface
                         ]
                     ];
 
-                    if(!$disableAutoShipment && !empty($intendedDeliveryDate)) {
+                    if (!empty($intendedDeliveryDate)) {
                         $shipmentBody['intendedDeliveryDate'] = $intendedDeliveryDate;
                     }
 
-                    $response = $client->post($urlHost, [
-                        'headers' => [
-                            'Authorization' => sprintf('Bearer %s', $this->helper->getAccessToken()),
-                            'Content-Type' => 'application/json; charset=utf-8'],
-                        'json' => ['shipments' => [$shipmentBody]]
-                    ]);
+                    // Send the customer's delivery date, but fall back to the first available
+                    // slot when Trunkrs no longer accepts that date (e.g. it has passed).
+                    [$trunkrsNumber, $labelUrl] = $this->helper->announceShipment($shipmentBody, true);
 
-                    $trunkrsObj = json_decode($response->getBody());
-                    $trunkrsNumber = $trunkrsObj->success[0]->trunkrsNumber;
-                    $labelUrl = $trunkrsObj->success[0]->labelUrl;
+                    try {
+                        $order->setState(Order::STATE_PROCESSING);
+                        $order->setStatus('processing');
+                        $order->save();
 
-                    $order->setState(Order::STATE_PROCESSING);
-                    $order->setStatus('processing');
-                    $order->save();
+                        $track = $this->trackFactory->create();
+                        $track->setCarrierCode(self::CARRIER_CODE);
+                        $track->setTitle(Shipping::TRUNKRS);
+                        $track->setTrackNumber($trunkrsNumber);
 
-                    $track = $this->trackFactory->create();
-                    $track->setCarrierCode(self::CARRIER_CODE);
-                    $track->setTitle($shippingTitle || Shipping::TRUNKRS);
-                    $track->setTrackNumber($trunkrsNumber);
+                        $shipment->addTrack($track)
+                            ->setShippingAddressId($trunkrsNumber)
+                            ->setShippingLabel($this->helper->downloadLabel($labelUrl));
 
-                    $shipment->addTrack($track)
-                        ->setShippingAddressId($trunkrsNumber)
-                        ->setShippingLabel(file_get_contents($labelUrl));
-
-                    $shipment->save();
-                } catch (\Exception $e) {
+                        $shipment->save();
+                    } catch (\Throwable $e) {
+                        // The surrounding save rolls back: cancel at Trunkrs so a retry
+                        // does not create a second Trunkrs shipment.
+                        $this->helper->cancelTrunkrsShipment($trunkrsNumber);
+                        throw $e;
+                    }
+                } catch (\Throwable $e) {
                     $this->logger->critical($e->getMessage());
                     throw new \Magento\Framework\Exception\LocalizedException(
                         __($e->getMessage())

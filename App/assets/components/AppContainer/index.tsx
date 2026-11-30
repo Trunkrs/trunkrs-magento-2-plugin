@@ -14,6 +14,7 @@ import './AppContainer.scss'
 const AppContainer: React.FC = () => {
   const {
     isWorking,
+    error,
     disableAutoShipmentCreation,
     config,
     prepareConfig,
@@ -34,12 +35,23 @@ const AppContainer: React.FC = () => {
     <CenteredContainer>
       <TrunkrsFull className="tr-mage-trunkrsFull" />
 
+      {error && (
+        <p className="tr-mage-error" role="alert">
+          {error}
+        </p>
+      )}
+
       {!config?.isConfigured ? (
-        <ConnectionPanel loading={isWorking} onLoginDone={handleLoginDone} />
+        <ConnectionPanel
+          loading={isWorking}
+          disabled={!config?.canManage}
+          onLoginDone={handleLoginDone}
+        />
       ) : (
         <>
           <DetailsPanel
             isDisableAutoShipment={disableAutoShipmentCreation}
+            canManage={!!config.canManage}
             integrationId={config.details.integrationId}
             organizationId={config.details.organizationId}
             organizationName={config.details.organizationName}

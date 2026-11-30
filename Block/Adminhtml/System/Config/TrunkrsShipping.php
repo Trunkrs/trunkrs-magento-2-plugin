@@ -58,19 +58,30 @@ class TrunkrsShipping extends Field
     }
 
     /**
-     * @return string
+     * Whether the current admin user may connect the shop and change Trunkrs settings.
+     * @return bool
      */
-    public function getMagentoToken()
+    public function getCanManage(): bool
     {
-        return $this->helper->getToken();
+        return $this->_authorization->isAllowed('Trunkrs_Carrier::config');
     }
 
     /**
-     * @return string|null
+     * Admin URL (with secret key) that stores the integration details.
+     * @return string
      */
-    public function getAccessToken()
+    public function getSaveIntegrationUrl(): string
     {
-        return $this->helper->getAccessToken();
+        return $this->getUrl('trunkrs/config/saveintegration');
+    }
+
+    /**
+     * Admin URL (with secret key) that toggles automatic shipment creation.
+     * @return string
+     */
+    public function getDisableAutoShipmentUrl(): string
+    {
+        return $this->getUrl('trunkrs/config/disableautoshipment');
     }
 
     /**
@@ -84,9 +95,9 @@ class TrunkrsShipping extends Field
     /**
      * @return bool
      */
-    public function getDisableAutoShipment()
+    public function getDisableAutoShipment(): bool
     {
-        return $this->helper->getDisableAutoShipmentCreation();
+        return (bool)$this->helper->getDisableAutoShipmentCreation();
     }
 
     /**

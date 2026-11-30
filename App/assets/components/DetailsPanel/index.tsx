@@ -11,6 +11,7 @@ import './DetailsPanel.scss'
 
 interface DetailsPanelProps {
   isDisableAutoShipment: boolean
+  canManage: boolean
   integrationId: string
   organizationId: string
   organizationName: string
@@ -19,6 +20,7 @@ interface DetailsPanelProps {
 
 const DetailsPanel: React.FC<DetailsPanelProps> = ({
   isDisableAutoShipment,
+  canManage,
   integrationId,
   organizationId,
   organizationName,
@@ -51,9 +53,18 @@ const DetailsPanel: React.FC<DetailsPanelProps> = ({
       <div className="tr-mage-panelContent">
         <h4>Geavanceerde opties</h4>
         <br />
-        <Switch checked={isDisableAutoShipment} onChange={onDisableShipment}>
+        <Switch
+          checked={isDisableAutoShipment}
+          onChange={canManage ? onDisableShipment : undefined}
+        >
           <p>Automatisch aanmaken van zendingen uitschakelen</p>
         </Switch>
+        {!canManage && (
+          <p>
+            U heeft geen rechten om deze instelling te wijzigen. Vraag een
+            beheerder om het recht &quot;Trunkrs: connect and settings&quot;.
+          </p>
+        )}
       </div>
       <div className="tr-mage-panelFooter">
         <div>

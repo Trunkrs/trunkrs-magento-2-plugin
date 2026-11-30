@@ -37,47 +37,55 @@ export const doShippingReqisterRequest = async (
   return data
 }
 
+const postAdminForm = async (
+  url: string,
+  formKey: string,
+  fields: { [key: string]: string },
+): Promise<void> => {
+  // Admin controller: Magento validates the admin session, the form key and the ACL.
+  const body = new URLSearchParams({
+    ...fields,
+    form_key: formKey,
+    isAjax: 'true',
+  })
+
+  const { data } = await Axios.request<{ success?: boolean }>({
+    method: 'POST',
+    url,
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      'X-Requested-With': 'XMLHttpRequest',
+    },
+    data: body.toString(),
+  })
+
+  // Magento answers an expired admin session with HTTP 200 and { ajaxExpired: 1 },
+  // so only an explicit success counts as saved.
+  if (!data || data.success !== true) {
+    throw new Error('Saving the Trunkrs settings failed')
+  }
+}
+
 export const doConfigureRequest = async (
   accessToken: string,
   orgId: string,
   orgName: string,
   integrationId: string,
-  magentoToken: string,
-  baseUrl: string,
-): Promise<void> => {
-  await Axios.request<void>({
-    method: 'POST',
-    baseURL: baseUrl,
-    url: 'rest/V1/trunkrs/integration-details',
-    headers: {
-      magentoToken,
-    },
-    data: {
-      isConfigured: true,
-      accessToken,
-      details: {
-        integrationId,
-        organizationId: orgId,
-        organizationName: orgName,
-      },
-    },
+  saveIntegrationUrl: string,
+  formKey: string,
+): Promise<void> =>
+  postAdminForm(saveIntegrationUrl, formKey, {
+    accessToken,
+    integrationId,
+    organizationId: orgId,
+    organizationName: orgName,
   })
-}
 
 export const doDisableAutoShipmentCreation = async (
   disableAutoShipment: boolean,
-  magentoToken: string,
-  baseUrl: string,
-): Promise<void> => {
-  await Axios.request<void>({
-    method: 'POST',
-    baseURL: baseUrl,
-    url: 'rest/V1/trunkrs/disable-auto-shipment',
-    headers: {
-      magentoToken,
-    },
-    data: {
-      disableAutoShipment,
-    },
+  disableAutoShipmentUrl: string,
+  formKey: string,
+): Promise<void> =>
+  postAdminForm(disableAutoShipmentUrl, formKey, {
+    disableAutoShipment: disableAutoShipment ? '1' : '0',
   })
-}

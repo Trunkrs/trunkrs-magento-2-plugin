@@ -2,3 +2,11 @@
 edit,bewerken
 "Delivery date:","Bezorgdatum:"
 Trunkrs Delivery Date,Trunkrs Leverdatum
+"Trunkrs: create shipments and print packing slips","Trunkrs: zendingen aanmaken en pakbonnen printen"
+"Trunkrs: connect and settings","Trunkrs: koppelen en instellingen"
+"Invalid Trunkrs integration details.","Ongeldige Trunkrs-koppelingsgegevens."
+"Invalid value for disableAutoShipment.","Ongeldige waarde voor disableAutoShipment."
+"Trunkrs did not return a valid shipment.","Trunkrs gaf geen geldige zending terug."
+"Trunkrs returned an invalid label URL.","Trunkrs gaf een ongeldige label-URL terug."
+"Order %1: %2","Order %1: %2"
+"Trunkrs did not accept the shipment: %1","Trunkrs heeft de zending niet geaccepteerd: %1"

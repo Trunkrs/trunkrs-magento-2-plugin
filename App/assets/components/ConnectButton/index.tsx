@@ -30,7 +30,12 @@ const ConnectButton: React.FC<ConnectButtonProps> = ({
   const orgIdRef = React.useRef<string>()
 
   const handleOrgIdReceived = React.useCallback((event: MessageEvent) => {
-    const { type, organizationId } = event.data
+    // Only trust the Trunkrs portal page that handles the login redirect.
+    if (event.origin !== new URL(constants.auth0.redirectUrl).origin) {
+      return
+    }
+
+    const { type, organizationId } = event.data || {}
     if (type === orgEventType) {
       orgIdRef.current = organizationId
     }

@@ -2,3 +2,11 @@
 edit,edit
 "Delivery date:","Delivery date:"
 Trunkrs Delivery Date,Trunkrs Delivery Date
+"Trunkrs: create shipments and print packing slips","Trunkrs: create shipments and print packing slips"
+"Trunkrs: connect and settings","Trunkrs: connect and settings"
+"Invalid Trunkrs integration details.","Invalid Trunkrs integration details."
+"Invalid value for disableAutoShipment.","Invalid value for disableAutoShipment."
+"Trunkrs did not return a valid shipment.","Trunkrs did not return a valid shipment."
+"Trunkrs returned an invalid label URL.","Trunkrs returned an invalid label URL."
+"Order %1: %2","Order %1: %2"
+"Trunkrs did not accept the shipment: %1","Trunkrs did not accept the shipment: %1"

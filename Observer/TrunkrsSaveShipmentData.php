@@ -149,9 +149,7 @@ class TrunkrsSaveShipmentData implements ObserverInterface
                         'json' => ['shipments' => [$singleShipmentBody]]
                     ]);
 
-                    $trunkrsObj = json_decode($response->getBody());
-                    $trunkrsNumber = $trunkrsObj->success[0]->trunkrsNumber;
-                    $labelUrl = $trunkrsObj->success[0]->labelUrl;
+                    [$trunkrsNumber, $labelUrl] = $this->helper->parseCreatedShipment((string)$response->getBody());
 
                     $track = $this->trackFactory->create();
                     $track->setCarrierCode(self::CARRIER_CODE);
@@ -160,7 +158,7 @@ class TrunkrsSaveShipmentData implements ObserverInterface
 
                     $orderShipment->addTrack($track)
                         ->setShippingAddressId($trunkrsNumber)
-                        ->setShippingLabel(file_get_contents($labelUrl));
+                        ->setShippingLabel($this->helper->downloadLabel($labelUrl));
 
                     $orderShipment->save();
 

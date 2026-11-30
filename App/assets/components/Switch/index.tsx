@@ -20,7 +20,11 @@ const Switch: React.FC<SwitchProps> = ({
     <div
       tabIndex={tabIndex}
       role="button"
-      className={clsx('tr-mage-switch', { 'tr-mage-switch-checked': checked })}
+      aria-disabled={!onChange}
+      className={clsx('tr-mage-switch', {
+        'tr-mage-switch-checked': checked,
+        'tr-mage-switch-disabled': !onChange,
+      })}
       onClick={onChange}
     >
       <span className="tr-mage-switchKnob" />

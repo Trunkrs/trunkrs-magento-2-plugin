@@ -6,11 +6,13 @@ import './ConnectionPanel.scss'
 
 interface ConnectionPanelProps {
   loading?: boolean
+  disabled?: boolean
   onLoginDone?: (result: LoginResult) => void | Promise<void>
 }
 
 const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
   loading,
+  disabled,
   onLoginDone,
 }) => (
   <div className="tr-mage-connectionPanel">
@@ -27,7 +29,15 @@ const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
       </span>
 
       <span>
-        <ConnectButton loading={loading} onLoginDone={onLoginDone} />
+        {disabled ? (
+          <p>
+            U heeft geen rechten om deze winkel met Trunkrs te verbinden. Vraag
+            een beheerder om het recht &quot;Trunkrs: connect and
+            settings&quot;.
+          </p>
+        ) : (
+          <ConnectButton loading={loading} onLoginDone={onLoginDone} />
+        )}
       </span>
     </span>
   </div>
