@@ -21,19 +21,21 @@ echo "<div id='trunkrs-app'></div>";
     <?php
     echo json_encode([
         'isConfigured' => $block->getIsConfigured(),
-        'accessToken' => $block->getAccessToken(),
         'baseUrl' => $block->getBaseUrl(),
         'domainName' => parse_url($block->getBaseUrl())['host'],
         'details' => json_decode($block->getIntegrationDetails() ?? '{}'),
-        'magentoToken' => $block->getMagentoToken(),
+        'canManage' => $block->getCanManage(),
+        'formKey' => $block->getFormKey(),
+        'saveIntegrationUrl' => $block->getSaveIntegrationUrl(),
+        'disableAutoShipmentUrl' => $block->getDisableAutoShipmentUrl(),
         'metaBag' => [
             'magentoVersion' => $block->getMagentoVersion(),
             'browserInfo' => $_SERVER['HTTP_USER_AGENT'],
             'phpVersion' => phpversion(),
             'phpExtensions' => get_loaded_extensions(),
-            'pluginVersion' => 'v2.4.3'
+            'pluginVersion' => 'v2.4.5'
         ],
         'disableAutoShipment' => $block->getDisableAutoShipment()
-    ]);
+    ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_SUBSTITUTE);
     ?>
 </script>

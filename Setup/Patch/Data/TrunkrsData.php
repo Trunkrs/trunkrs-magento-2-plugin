@@ -45,16 +45,6 @@ class TrunkrsData implements
             [
                 'scope' => 'default',
                 'scope_id' => 0,
-                'path' => 'carriers/trunkrsShipping/trunkrs_token',
-                'value' =>  hash('sha256', 'trunkrs' . microtime(true) . random_int(1991,9999))
-            ]
-        );
-
-        $this->moduleDataSetup->getConnection()->insert(
-            $this->moduleDataSetup->getTable('core_config_data'),
-            [
-                'scope' => 'default',
-                'scope_id' => 0,
                 'path' => 'carriers/trunkrsShipping/is_configured',
                 'value' => 0
             ]

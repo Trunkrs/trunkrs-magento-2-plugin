@@ -9,13 +9,17 @@ export interface Configuration {
   }
   baseUrl: string
   domainName: string
-  magentoToken: string
+  canManage: boolean
+  formKey: string
+  saveIntegrationUrl: string
+  disableAutoShipmentUrl: string
   metaBag: { [key: string]: string }
   disableAutoShipment: boolean
 }
 
 export type ConfigContext = {
   isWorking: boolean
+  error: string | null
   disableAutoShipmentCreation: boolean
   config: Configuration | null
   prepareConfig: (accessToken: string, orgId: string) => Promise<void>
@@ -24,6 +28,7 @@ export type ConfigContext = {
 
 const ConfigContext = React.createContext<ConfigContext>({
   isWorking: false,
+  error: null,
   disableAutoShipmentCreation: false,
   config: null,
   prepareConfig: () => {

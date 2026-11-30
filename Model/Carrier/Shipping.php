@@ -131,11 +131,13 @@ class Shipping extends AbstractCarrier implements CarrierInterface
             $urlHost = $this->getShipmentMethodEndpoint();
             $client = new Client();
 
-            if(!empty($postalCode)) {
-                $trunkrsEndpoint = $urlHost . "?country=" . $country . "&postalCode=" . $postalCode. "&orderValue=" . $totalAmount;
-            } else {
-                $trunkrsEndpoint = $urlHost . "?country=" . $country . "&orderValue=" . $totalAmount;
+            // Build the query string with proper encoding.
+            $query = ['country' => (string)$country];
+            if (!empty($postalCode)) {
+                $query['postalCode'] = (string)$postalCode;
             }
+            $query['orderValue'] = (string)$totalAmount;
+            $trunkrsEndpoint = $urlHost . '?' . http_build_query($query);
 
             $request = $client->get(
                 $trunkrsEndpoint, [
@@ -147,7 +149,7 @@ class Shipping extends AbstractCarrier implements CarrierInterface
 
             $response = json_decode($request->getBody()->getContents());
 
-            if (!empty($response)) {
+            if (is_array($response) && !empty($response) && is_object($response[0])) {
                 $this->title = 'Trunkrs';
                 $this->price = $response[0]->price;
                 $this->deliveryOptions = $this->getTrunkrsDeliveryOptions($response);

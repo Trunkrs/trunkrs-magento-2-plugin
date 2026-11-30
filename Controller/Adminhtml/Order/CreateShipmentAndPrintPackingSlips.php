@@ -3,8 +3,10 @@
 namespace Trunkrs\Carrier\Controller\Adminhtml\Order;
 
 use Magento\Backend\App\Action\Context;
+use Magento\Framework\App\Action\HttpPostActionInterface;
 use Magento\Framework\App\Response\Http\FileFactory;
 use Magento\Framework\App\ResponseInterface;
+use Magento\Framework\DB\TransactionFactory;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Exception\NotFoundException;
 use Magento\Sales\Api\Data\ShipmentInterface;
@@ -24,8 +26,14 @@ use Trunkrs\Carrier\Helper\Data;
 use Trunkrs\Carrier\Service\Shipment\Labelling\GetLabels;
 use Trunkrs\Carrier\Service\Shipment\Packingslip\GetPackingslip;
 
-class CreateShipmentAndPrintPackingSlips extends LabelAbstract
+class CreateShipmentAndPrintPackingSlips extends LabelAbstract implements HttpPostActionInterface
 {
+    /**
+     * Creates shipments, registers them with Trunkrs and returns packing slips.
+     * Requires its own ACL resource; POST only.
+     */
+    const ADMIN_RESOURCE = 'Trunkrs_Carrier::create_shipment';
+
     /**
      * @var array
      */
@@ -72,6 +80,11 @@ class CreateShipmentAndPrintPackingSlips extends LabelAbstract
     private $shipmentRepository;
 
     /**
+     * @var TransactionFactory
+     */
+    private $transactionFactory;
+
+    /**
      * @param Context $context
      * @param Data $helper
      * @param Order $convertOrder
@@ -86,6 +99,7 @@ class CreateShipmentAndPrintPackingSlips extends LabelAbstract
      * @param SearchCriteriaBuilder $searchCriteriaBuilder
      * @param LoggerInterface $logger
      * @param Filter $filter
+     * @param TransactionFactory $transactionFactory
      */
     public function __construct(
         Context $context,
@@ -101,7 +115,8 @@ class CreateShipmentAndPrintPackingSlips extends LabelAbstract
         ShipmentRepositoryInterface $shipmentRepository,
         SearchCriteriaBuilder $searchCriteriaBuilder,
         LoggerInterface $logger,
-        Filter $filter
+        Filter $filter,
+        TransactionFactory $transactionFactory
     ) {
         $this->helper = $helper;
         $this->convertOrder = $convertOrder;
@@ -113,6 +128,7 @@ class CreateShipmentAndPrintPackingSlips extends LabelAbstract
         $this->searchCriteriaBuilder = $searchCriteriaBuilder;
         $this->logger = $logger;
         $this->filter = $filter;
+        $this->transactionFactory = $transactionFactory;
         parent::__construct($context, $getLabels, $getPdf, $getPackingSlip);
     }
 
@@ -135,7 +151,15 @@ class CreateShipmentAndPrintPackingSlips extends LabelAbstract
             $trunkrsShipment = $order->getShippingMethod() === self::TRUNKRS_SHIPPING_CODE;
             if($trunkrsShipment) {
                 $this->orderIds[] = $order->getId();
-                $this->handleShipmentDataFromOrder($order);
+                try {
+                    $this->handleShipmentDataFromOrder($order);
+                } catch (\Throwable $exception) {
+                    // One failing order (e.g. an address Trunkrs rejects) must not stop the others.
+                    $this->logger->critical($exception);
+                    $this->messageManager->addErrorMessage(
+                        __('Order %1: %2', $order->getIncrementId(), $exception->getMessage())
+                    );
+                }
             }
         }
 
@@ -197,12 +221,43 @@ class CreateShipmentAndPrintPackingSlips extends LabelAbstract
 
         $orderShipment->getOrder()->setState(\Magento\Sales\Model\Order::STATE_PROCESSING);
         $orderShipment->getOrder()->setStatus('processing');
-        $orderShipment->getOrder()->save();
 
-        // save created Order Shipment
-        $orderShipment->save();
+        // Save shipment and order and register with Trunkrs in one transaction: if Trunkrs
+        // rejects the shipment (e.g. the address), everything rolls back, instead of leaving
+        // an order marked as shipped without a shipment, or a shipment without a Trunkrs track.
+        // (With automatic creation off, TrunkrsShipmentSaveAfter registers during the save;
+        // sendTrunkrsShipment then sees the track and does nothing.)
+        // Use the resource model's transaction methods, so Magento's commit callbacks
+        // (*_save_commit_after events) still run after the final commit.
+        $resource = $orderShipment->getResource();
+        $startLevel = $resource->getConnection()->getTransactionLevel();
+        $resource->beginTransaction();
+        try {
+            $this->transactionFactory->create()
+                ->addObject($orderShipment)
+                ->addObject($orderShipment->getOrder())
+                ->save();
 
-        $this->helper->sendTrunkrsShipment($order, $orderShipment);
+            $this->helper->sendTrunkrsShipment($order, $orderShipment);
+
+            $resource->commit();
+        } catch (\Throwable $exception) {
+            // A PHP Error can skip the inner rollbacks: unwind our levels, so the next
+            // order in the mass action starts with a clean connection.
+            while ($resource->getConnection()->getTransactionLevel() > $startLevel) {
+                $resource->rollBack();
+            }
+
+            // Nothing was saved in Magento. If the shipment was already registered with
+            // Trunkrs (e.g. another module failed later in the save), cancel it there too,
+            // so a retry does not create a second Trunkrs shipment.
+            foreach ($orderShipment->getAllTracks() as $track) {
+                if ($track->getCarrierCode() === Data::CARRIER_CODE && $track->getTrackNumber()) {
+                    $this->helper->cancelTrunkrsShipment((string)$track->getTrackNumber());
+                }
+            }
+            throw $exception;
+        }
 
         return $orderShipment;
     }
